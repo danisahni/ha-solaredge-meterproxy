@@ -175,8 +175,9 @@ def _entity_sel(key: str) -> sel.EntitySelector:
 
 
 def _phase_sel() -> sel.SelectSelector:
-    return sel.SelectSelector(sel.SelectSelectorConfig(options=PHASES, translation_key="phase",
-                                                       mode=sel.SelectSelectorMode.LIST))
+    # selector values must be lowercase (translation keys); stored values stay uppercase ("L1", "3P")
+    return sel.SelectSelector(sel.SelectSelectorConfig(options=[p.lower() for p in PHASES],
+                                                       translation_key="phase", mode=sel.SelectSelectorMode.LIST))
 
 
 class MeterSubentryFlow(ConfigSubentryFlow):
@@ -250,6 +251,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             adv = user_input.pop("advanced", {})
             meter = {**self._meter, **user_input, **adv}
+            meter[CONF_PARITY] = str(meter[CONF_PARITY]).upper()
             meter[CONF_ADDRESS] = int(meter[CONF_ADDRESS])
             meter[CONF_CT_CURRENT] = int(meter[CONF_CT_CURRENT])
             meter[CONF_SERIAL_NUMBER] = int(meter[CONF_SERIAL_NUMBER])
@@ -276,7 +278,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
             vol.Required("advanced"): section(vol.Schema({
                 vol.Required(CONF_BAUDRATE): sel.SelectSelector(sel.SelectSelectorConfig(options=BAUDRATES)),
                 vol.Required(CONF_PARITY): sel.SelectSelector(sel.SelectSelectorConfig(
-                    options=PARITIES, translation_key="parity")),
+                    options=[p.lower() for p in PARITIES], translation_key="parity")),
                 vol.Required(CONF_CT_CURRENT): sel.NumberSelector(sel.NumberSelectorConfig(
                     min=1, max=6000, mode=sel.NumberSelectorMode.BOX, unit_of_measurement="A")),
                 vol.Required(CONF_SERIAL_NUMBER): sel.NumberSelector(sel.NumberSelectorConfig(
@@ -285,6 +287,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
         })
         values = {k: v for k, v in m.items() if k in (CONF_NAME, CONF_PORT_PATH, CONF_ADDRESS)}
         values["advanced"] = {k: m.get(k) for k in (CONF_BAUDRATE, CONF_PARITY, CONF_CT_CURRENT, CONF_SERIAL_NUMBER)}
+        values["advanced"][CONF_PARITY] = str(m.get(CONF_PARITY) or "N").lower()
         if user_input is not None:
             values.update(user_input)
         return self.async_show_form(step_id="meter", data_schema=self.add_suggested_values_to_schema(schema, values),
@@ -373,7 +376,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             phases = user_input.pop("three_phase", {})
-            phase = user_input["phase"]
+            phase = user_input["phase"].upper()
             ents = {k: user_input[k] for k in TOTAL_KEYS if user_input.get(k)}
             if phase == "3P":
                 ents.update({k: phases[k] for k in PHASE_KEYS if phases.get(k)})
@@ -396,7 +399,8 @@ class MeterSubentryFlow(ConfigSubentryFlow):
                                                  {"collapsed": d.get("phase") != "3P"}),
         }
         ents = d.get("entities", {})
-        values = {CONF_NAME: d.get("name"), "phase": d.get("phase", "L1"), "invert_power": d.get("invert_power"),
+        values = {CONF_NAME: d.get("name"), "phase": d.get("phase", "L1").lower(),
+                  "invert_power": d.get("invert_power"),
                   **{k: ents[k] for k in TOTAL_KEYS if ents.get(k)},
                   "three_phase": {k: ents[k] for k in PHASE_KEYS if ents.get(k)}}
         return self.async_show_form(step_id="source", errors=errors,
@@ -418,7 +422,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
                 errors["topic"] = "invalid_topic"
             else:
                 self._draft.update(name=user_input[CONF_NAME].strip() or self._draft["name"], topic=topic,
-                                   phase=user_input["phase"], invert_power=bool(user_input.get("invert_power")))
+                                   phase=user_input["phase"].upper(), invert_power=bool(user_input.get("invert_power")))
                 self._store_draft()
                 return await self.async_step_sources()
         schema = vol.Schema({
@@ -429,7 +433,7 @@ class MeterSubentryFlow(ConfigSubentryFlow):
         })
         d = self._draft
         return self.async_show_form(step_id="mqtt", errors=errors, data_schema=self.add_suggested_values_to_schema(
-            schema, {CONF_NAME: d["name"], "topic": d.get("topic"), "phase": d["phase"],
+            schema, {CONF_NAME: d["name"], "topic": d.get("topic"), "phase": d["phase"].lower(),
                      "invert_power": d.get("invert_power")}))
 
     # ------------------------------------------------------------ finish

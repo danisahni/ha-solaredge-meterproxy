@@ -187,17 +187,17 @@
   "selector": {
     "phase": {
       "options": {
-        "L1": "L1",
-        "L2": "L2",
-        "L3": "L3",
-        "3P": "3P (three-phase)"
+        "l1": "L1",
+        "l2": "L2",
+        "l3": "L3",
+        "3p": "3P (three-phase)"
       }
     },
     "parity": {
       "options": {
-        "N": "None (N)",
-        "E": "Even (E)",
-        "O": "Odd (O)"
+        "n": "None (N)",
+        "e": "Even (E)",
+        "o": "Odd (O)"
       }
     }
   },

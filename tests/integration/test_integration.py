@@ -185,16 +185,16 @@ async def test_add_meter_with_device_auto_mapping(hass: HomeAssistant, fake_app)
     # address 3 is taken on this port
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "Garage", "serial_port": PORT, "address": 3,
-        "advanced": {"baudrate": "9600", "parity": "N", "ct_current": 50, "serial_number": 123}})
+        "advanced": {"baudrate": "9600", "parity": "n", "ct_current": 50, "serial_number": 123}})
     assert result["errors"] == {"address": "address_in_use"}
     # same port, other baud rate
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "Garage", "serial_port": PORT, "address": 4,
-        "advanced": {"baudrate": "19200", "parity": "N", "ct_current": 50, "serial_number": 123}})
+        "advanced": {"baudrate": "19200", "parity": "n", "ct_current": 50, "serial_number": 123}})
     assert result["errors"] == {"base": "port_params"}
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "Garage", "serial_port": PORT, "address": 4,
-        "advanced": {"baudrate": "9600", "parity": "N", "ct_current": 50, "serial_number": 123}})
+        "advanced": {"baudrate": "9600", "parity": "n", "ct_current": 50, "serial_number": 123}})
     assert result["type"] is FlowResultType.MENU and "finish" not in result["menu_options"]
 
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "add_device"})
@@ -204,19 +204,19 @@ async def test_add_meter_with_device_auto_mapping(hass: HomeAssistant, fake_app)
     assert suggested["power"] == f"{HMS}ac_leistung"
     assert suggested["energy"] == f"{HMS}gesamtertrag"
     assert suggested["voltage"] == f"{HMS}netzspannung"
-    assert suggested["phase"] == "L1"
+    assert suggested["phase"] == "l1"
 
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "HMS-800", "phase": "L2", "power": f"{HMS}ac_leistung", "energy": f"{HMS}gesamtertrag",
+        "name": "HMS-800", "phase": "l2", "power": f"{HMS}ac_leistung", "energy": f"{HMS}gesamtertrag",
         "invert_power": False, "three_phase": {}})
     assert result["type"] is FlowResultType.MENU and "finish" in result["menu_options"]
     # a second source on the same meter, via MQTT
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "add_mqtt"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "ESP", "topic": "esp/#", "phase": "L2"})
+        "name": "ESP", "topic": "esp/#", "phase": "l2"})
     assert result["errors"] == {"topic": "invalid_topic"}
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "ESP", "topic": "esp/pv", "phase": "L2"})
+        "name": "ESP", "topic": "esp/pv", "phase": "l2"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "finish"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -238,14 +238,14 @@ async def test_power_sensor_required(hass: HomeAssistant, fake_app):
                                                              context={"source": config_entries.SOURCE_USER})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "X", "serial_port": "/dev/ttyUSB1", "address": 3,
-        "advanced": {"baudrate": "9600", "parity": "N", "ct_current": 50, "serial_number": 1}})
+        "advanced": {"baudrate": "9600", "parity": "n", "ct_current": 50, "serial_number": 1}})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "add_entities"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "Wechselrichter", "phase": "3P", "energy": "sensor.e",
+        "name": "Wechselrichter", "phase": "3p", "energy": "sensor.e",
         "three_phase": {"l1_power": "sensor.p1", "l2_power": "sensor.p2"}})
     assert result["errors"] == {"base": "power_required_3p"}
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "Wechselrichter", "phase": "3P", "energy": "sensor.e",
+        "name": "Wechselrichter", "phase": "3p", "energy": "sensor.e",
         "three_phase": {"l1_power": "sensor.p1", "l2_power": "sensor.p2", "l3_power": "sensor.p3"}})
     assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "finish"})
@@ -263,13 +263,13 @@ async def test_reconfigure_meter(hass: HomeAssistant, fake_app):
     assert result["step_id"] == "meter"
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "Balkon Süd", "serial_port": PORT, "address": 5,
-        "advanced": {"baudrate": "9600", "parity": "N", "ct_current": 50, "serial_number": 41613858}})
+        "advanced": {"baudrate": "9600", "parity": "n", "ct_current": 50, "serial_number": 41613858}})
     assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "edit_source"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"source": "0"})
     assert result["step_id"] == "source"
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "HMS-800", "phase": "L3", "power": "sensor.p", "invert_power": True, "three_phase": {}})
+        "name": "HMS-800", "phase": "l3", "power": "sensor.p", "invert_power": True, "three_phase": {}})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "finish"})
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
@@ -295,10 +295,10 @@ async def test_source_devices_follow_the_sources(hass: HomeAssistant, fake_app):
     result = await entry.start_subentry_reconfigure_flow(hass, sub_id)
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
         "name": "Balkon", "serial_port": PORT, "address": 3,
-        "advanced": {"baudrate": "9600", "parity": "N", "ct_current": 50, "serial_number": 41613858}})
+        "advanced": {"baudrate": "9600", "parity": "n", "ct_current": 50, "serial_number": 41613858}})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"next_step_id": "add_mqtt"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {
-        "name": "ESP", "topic": "esp/pv", "phase": "L1"})
+        "name": "ESP", "topic": "esp/pv", "phase": "l1"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"],
                                                                   {"next_step_id": "remove_source"})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"source": "0"})
