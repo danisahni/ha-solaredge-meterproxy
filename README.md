@@ -11,12 +11,14 @@ HA sensors / MQTT ──► MeterProxy app ──► USB-RS485 adapter ──►
    MeterProxy integration (setup dialogs, status entities)
 ```
 
-This repository contains two parts that work together:
+The project has two parts that work together:
 
-| Part | Installed via | Job |
-|---|---|---|
-| **App** (formerly add-on) `solaredge_meterproxy/` | App store repository | Talks Modbus RTU on the RS485 bus, reads the sources, fail-safe logic, keeps running on its own |
-| **Integration** `custom_components/solaredge_meterproxy/` | HACS (custom repository) | Setup dialogs ("Add meter", device picker with automatic sensor matching), status entities |
+| Part | Repository | Installed via | Job |
+|---|---|---|---|
+| **App** (formerly add-on) | [danisahni/ha-solaredge-meterproxy-app](https://github.com/danisahni/ha-solaredge-meterproxy-app) | *Settings → Apps* (app repository) | Talks Modbus RTU on the RS485 bus, reads the sources, fail-safe logic, keeps running on its own |
+| **Integration** | this repository | Home Assistant Marketplace | Setup dialogs ("Add meter", device picker with automatic sensor matching), status entities |
+
+The integration alone does nothing – it needs the app.
 
 Features:
 
@@ -80,18 +82,17 @@ may be interrupted or may not start at all**. If backup power matters to you:
 ## Requirements
 
 - Home Assistant OS or Supervised (the app needs the Supervisor), 2025.6 or newer
-- [HACS](https://hacs.xyz) for the integration
 - A USB-RS485 adapter (preferably isolated) connected to the Home Assistant host
 - A SolarEdge inverter with a free or Modbus multi-device RS485 port and access to its commissioning menu (SetApp or http://172.16.0.1 via the inverter's Wi-Fi)
 
 ## Installation
 
 1. **App:** [![Add repository][repo-badge]][repo-link] or *Settings → Apps →
-   App store → ⋮ → Repositories* → add
-   `https://github.com/danisahni/ha-solaredge-meterproxy`. Install
+   Install app → ⋮ → Repositories* → add
+   `https://github.com/danisahni/ha-solaredge-meterproxy-app`. Install
    **SolarEdge MeterProxy**, enable *Watchdog*, start it.
-2. **Integration:** *HACS → ⋮ → Custom repositories* → the same URL, type
-   *Integration* → install **SolarEdge MeterProxy** → restart Home Assistant.
+2. **Integration:** install **SolarEdge MeterProxy** from the Home Assistant
+   Marketplace ([![Open in Marketplace][mp-badge]][mp-link]) → restart Home Assistant.
 3. *Settings → Devices & services*: the MeterProxy appears under
    *Discovered* → *Add*.
    (Manual setup: host `local-solaredge-meterproxy`, port `8099`, token from the app log.)
@@ -162,31 +163,23 @@ nmakel's project describes the meter emulation itself in more detail; the
 step-by-step guide above is specific to this project.
 
 More details (fail-safe behaviour, entities, MQTT payload, troubleshooting):
-[DOCS.md](solaredge_meterproxy/DOCS.md).
+[app documentation](https://github.com/danisahni/ha-solaredge-meterproxy-app/blob/main/solaredge_meterproxy/DOCS.md).
 
 ## Development
 
 ```bash
-# app
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest                      # tests/app, incl. end-to-end over a pseudo-terminal
-ruff check .
-
-# integration (separate venv, Home Assistant test harness)
 python -m venv .venv-ha && . .venv-ha/bin/activate
 pip install -r requirements-test-ha.txt
-pytest tests/integration
+pytest                      # Home Assistant test harness
+ruff check .
 ```
 
-The app exposes a small token-protected HTTP API on port 8099 (internal
-network only): `GET /api/health`, `/api/info`, `/api/config`, `/api/status`,
-`PUT /api/config`.
+The integration talks to the app's token-protected HTTP API on port 8099
+(see the app repository).
 
-Release: bump the version in `solaredge_meterproxy/config.yaml`,
-`solaredge_meterproxy/app/semp/__init__.py` and
-`custom_components/solaredge_meterproxy/manifest.json` (a test checks they
-match), add a `CHANGELOG.md` entry, commit, tag `vX.Y.Z`, create a GitHub release.
+Release: bump the version in `custom_components/solaredge_meterproxy/manifest.json`,
+add a `CHANGELOG.md` entry, commit, tag `vX.Y.Z` (same version), create a full
+GitHub release (not a pre-release).
 
 ## Disclaimer
 
@@ -201,4 +194,6 @@ own risk. See [Important: risks and limitations](#important-risks-and-limitation
 MIT – see [LICENSE](LICENSE).
 
 [repo-badge]: https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg
-[repo-link]: https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdanisahni%2Fha-solaredge-meterproxy
+[repo-link]: https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdanisahni%2Fha-solaredge-meterproxy-app
+[mp-badge]: https://my.home-assistant.io/badges/hacs_repository.svg
+[mp-link]: https://my.home-assistant.io/redirect/hacs_repository/?owner=danisahni&repository=ha-solaredge-meterproxy&category=integration

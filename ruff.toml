@@ -5,4 +5,4 @@ select = ["E", "F", "W", "I", "B"]
 ignore = ["E731"]
 
 [lint.isort]
-known-first-party = ["semp", "custom_components"]
+known-first-party = ["custom_components"]
