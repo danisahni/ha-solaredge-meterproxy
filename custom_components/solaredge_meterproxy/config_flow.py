@@ -20,7 +20,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import section
+from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector as sel
@@ -42,7 +42,6 @@ from .const import (
     CONF_STALE_TIMEOUT,
     CONF_TOKEN,
     CONF_UPDATE_INTERVAL,
-    DEFAULT_HOST,
     DEFAULT_PORT,
     DEFAULT_SETTINGS,
     DEVICE_CLASS,
@@ -60,6 +59,15 @@ _LOGGER = logging.getLogger(__name__)
 def _unique_id(token: str) -> str:
     """Stable per app installation, identical for discovery and manual setup."""
     return hashlib.sha256(token.encode()).hexdigest()[:16]
+
+
+def _connection_schema() -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_HOST): sel.TextSelector(),
+        vol.Required(CONF_PORT): sel.NumberSelector(
+            sel.NumberSelectorConfig(min=1, max=65535, mode=sel.NumberSelectorMode.BOX)),
+        vol.Required(CONF_TOKEN): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
+    })
 
 
 async def _validate(hass, host: str, port: int, token: str) -> dict:
@@ -92,7 +100,26 @@ class MeterProxyConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(_unique_id(cfg["token"]))
         self._abort_if_unique_id_configured(updates=self._conn)
         self.context["title_placeholders"] = {"name": self._addon_name}
+        if self._async_current_entries(include_ignore=False):
+            # app reinstalled (new token): offer to move the existing setup and its meters over
+            return await self.async_step_hassio_replace()
         return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_replace(self, user_input: dict | None = None) -> ConfigFlowResult:
+        entry = self._async_current_entries(include_ignore=False)[0]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await _validate(self.hass, self._conn[CONF_HOST], self._conn[CONF_PORT], self._conn[CONF_TOKEN])
+            except MeterProxyError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(entry, data_updates=self._conn,
+                                                          unique_id=_unique_id(self._conn[CONF_TOKEN]),
+                                                          reason="app_replaced")
+        return self.async_show_form(step_id="hassio_replace", errors=errors,
+                                    description_placeholders={"addon": self._addon_name,
+                                                              "host": self._conn[CONF_HOST]})
 
     async def async_step_hassio_confirm(self, user_input: dict | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -120,14 +147,34 @@ class MeterProxyConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title="SolarEdge MeterProxy",
                                                data={**user_input, CONF_PORT: int(user_input[CONF_PORT])})
-        schema = vol.Schema({
-            vol.Required(CONF_HOST, default=DEFAULT_HOST): sel.TextSelector(),
-            vol.Required(CONF_PORT, default=DEFAULT_PORT): sel.NumberSelector(
-                sel.NumberSelectorConfig(min=1, max=65535, mode=sel.NumberSelectorMode.BOX)),
-            vol.Required(CONF_TOKEN): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
-        })
         return self.async_show_form(step_id="user", data_schema=self.add_suggested_values_to_schema(
-            schema, user_input or {}), errors=errors)
+            _connection_schema(), user_input or {CONF_PORT: DEFAULT_PORT}), errors=errors)
+
+    async def async_step_reconfigure(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Change host, port or token, e.g. after the app was reinstalled."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**user_input, CONF_PORT: int(user_input[CONF_PORT])}
+            try:
+                await _validate(self.hass, data[CONF_HOST], data[CONF_PORT], data[CONF_TOKEN])
+            except MeterProxyAuthError:
+                errors[CONF_TOKEN] = "invalid_auth"
+            except MeterProxyError:
+                errors["base"] = "cannot_connect"
+            else:
+                await self.async_set_unique_id(_unique_id(data[CONF_TOKEN]))
+                self._abort_if_unique_id_mismatch_or_other_entry(entry)
+                return self.async_update_reload_and_abort(entry, data_updates=data,
+                                                          unique_id=_unique_id(data[CONF_TOKEN]))
+        schema = self.add_suggested_values_to_schema(_connection_schema(), user_input or dict(entry.data))
+        return self.async_show_form(step_id="reconfigure", errors=errors, data_schema=schema)
+
+    def _abort_if_unique_id_mismatch_or_other_entry(self, entry: ConfigEntry) -> None:
+        """Another entry already uses this app: do not create two entries for one app."""
+        for other in self._async_current_entries(include_ignore=False):
+            if other.entry_id != entry.entry_id and other.unique_id == self.unique_id:
+                raise AbortFlow("already_configured")
 
     async def async_step_reauth(self, entry_data: dict) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()

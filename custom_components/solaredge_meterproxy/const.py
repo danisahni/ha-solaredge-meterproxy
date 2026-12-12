@@ -5,7 +5,6 @@ from __future__ import annotations
 DOMAIN = "solaredge_meterproxy"
 SUBENTRY_METER = "meter"
 
-DEFAULT_HOST = "local-solaredge-meterproxy"
 DEFAULT_PORT = 8099
 
 CONF_TOKEN = "token"
@@ -35,5 +34,11 @@ DEVICE_CLASS = {
     "frequency": "frequency", "power_factor": "power_factor", "reactive_power": "reactive_power",
 }
 
-STATUSES = ["ok", "partial", "source_unavailable", "no_poll"]
+STATUSES = ["ok", "partial", "idle", "source_unavailable", "no_poll"]
+
+# oldest app version this integration works with (repair issue otherwise)
+MIN_APP_VERSION = "0.1.0"
+# raise a repair issue when the app is unreachable / a meter is not polled for this long
+ISSUE_APP_UNREACHABLE_S = 300
+ISSUE_NO_POLL_S = 600
 SCAN_INTERVAL_S = 10

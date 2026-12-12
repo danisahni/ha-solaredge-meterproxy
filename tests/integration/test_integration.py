@@ -1,6 +1,7 @@
 """Config flow, meter subentries and entities of the integration."""
 
 from types import MappingProxyType
+from unittest.mock import patch
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigSubentryData
@@ -9,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -307,3 +309,83 @@ async def test_source_devices_follow_the_sources(hass: HomeAssistant, fake_app):
     names = sorted(d.name for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id))
     assert names == ["Balkon", "ESP"]
     assert dr.async_get(hass).async_get_device(identifiers={(DOMAIN, f"{sub_id}_s1")}) is None
+
+
+# ----------------------------------------------------------------- connection, issues, diagnostics
+NEW_TOKEN = "n3w-t0ken-after-reinstall-0123456789"
+
+
+async def test_reconfigure_connection(hass: HomeAssistant, fake_app):
+    entry = await setup(hass, entry_with_meter())
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "reconfigure"
+    fake_app.token = NEW_TOKEN
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "c5839d9f-solaredge-meterproxy", CONF_PORT: 8099, "token": "wrong"})
+    assert result["errors"] == {"token": "invalid_auth"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "c5839d9f-solaredge-meterproxy", CONF_PORT: 8099, "token": NEW_TOKEN})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: "c5839d9f-solaredge-meterproxy", CONF_PORT: 8099, "token": NEW_TOKEN}
+    assert entry.unique_id == _unique_id(NEW_TOKEN)
+    assert len(entry.subentries) == 1 and fake_app.pushes[-1]["meters"][0]["name"] == "Balkon"
+
+
+async def test_discovery_of_reinstalled_app_moves_existing_setup(hass: HomeAssistant, fake_app):
+    entry = await setup(hass, entry_with_meter())
+    fake_app.token = NEW_TOKEN
+    fake_app.config = {"settings": {}, "meters": []}  # fresh install: empty
+    info = HassioServiceInfo(config={"host": "c5839d9f-solaredge-meterproxy", "port": 8099, "token": NEW_TOKEN},
+                             name="SolarEdge MeterProxy", slug="c5839d9f_solaredge_meterproxy", uuid="9")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_HASSIO},
+                                                       data=info)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "hassio_replace"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "app_replaced"
+    await hass.async_block_till_done()
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert entry.data[CONF_HOST] == "c5839d9f-solaredge-meterproxy" and entry.unique_id == _unique_id(NEW_TOKEN)
+    assert [m["name"] for m in fake_app.config["meters"]] == ["Balkon"]
+
+
+async def test_app_outdated_issue(hass: HomeAssistant, fake_app):
+    with patch("custom_components.solaredge_meterproxy.issues.MIN_APP_VERSION", "9.0.0"):
+        await setup(hass, entry_with_meter())
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, "app_outdated")
+        assert issue is not None and issue.translation_placeholders["version"] == "0.1.0"
+    from custom_components.solaredge_meterproxy.issues import check_app_version
+    check_app_version(hass, "0.1.0")
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "app_outdated") is None
+
+
+async def test_outage_issues(hass: HomeAssistant, fake_app):
+    entry = await setup(hass, entry_with_meter())
+    sub_id = next(iter(entry.subentries))
+    tracker = entry.runtime_data.coordinator.issues
+    reg = ir.async_get(hass)
+    unreachable = f"app_unreachable_{entry.entry_id}"
+    tracker.app_unreachable("timeout", now=1000)
+    assert reg.async_get_issue(DOMAIN, unreachable) is None
+    tracker.app_unreachable("timeout", now=1400)
+    assert reg.async_get_issue(DOMAIN, unreachable) is not None
+    status = {"meters": {sub_id: {"status": "no_poll", "port": PORT, "address": 3}}}
+    tracker.app_status(status, {sub_id: "Balkon"}, now=1500)
+    assert reg.async_get_issue(DOMAIN, unreachable) is None
+    assert reg.async_get_issue(DOMAIN, f"no_poll_{sub_id}") is None
+    tracker.app_status(status, {sub_id: "Balkon"}, now=2200)
+    issue = reg.async_get_issue(DOMAIN, f"no_poll_{sub_id}")
+    assert issue is not None and issue.translation_placeholders["meter"] == "Balkon"
+    tracker.app_status({"meters": {sub_id: {"status": "idle"}}}, {sub_id: "Balkon"}, now=2210)
+    assert reg.async_get_issue(DOMAIN, f"no_poll_{sub_id}") is None
+
+
+async def test_diagnostics_redact_token(hass: HomeAssistant, fake_app):
+    from custom_components.solaredge_meterproxy.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await setup(hass, entry_with_meter())
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["entry"]["data"]["token"] == "**REDACTED**"
+    assert TOKEN not in str(diag)
+    assert diag["app_config"]["meters"][0]["name"] == "Balkon"
+    assert diag["app_status"]["version"] == "0.1.0"

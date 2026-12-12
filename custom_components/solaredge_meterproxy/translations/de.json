@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Mit der MeterProxy-App verbinden",
-        "description": "Normalerweise findet Home Assistant die App von selbst (Einstellungen > Geräte & Dienste > Entdeckt). Für die manuelle Einrichtung steht der Token im Protokoll der App.",
+        "description": "Normalerweise findet Home Assistant die App von selbst (Einstellungen > Geräte & Dienste > Entdeckt). Für die manuelle Einrichtung: Host und Port stehen im App-Protokoll in der Zeile „Announced to Home Assistant as …“; für den Token das Log-Level der App auf debug stellen und sie neu starten.",
         "data": {
           "host": "Host",
           "port": "Port",
           "token": "Token"
         },
         "data_description": {
-          "host": "Hostname der App, z. B. local-solaredge-meterproxy"
+          "host": "Hostname der App, z. B. c5839d9f-solaredge-meterproxy (aus dem App-Protokoll)"
         }
       },
       "hassio_confirm": {
@@ -20,10 +20,26 @@
       },
       "reauth_confirm": {
         "title": "Neuer Token",
-        "description": "Die App hat den Token abgelehnt. Kopiere den aktuellen Token aus dem Protokoll der App.",
+        "description": "Die App hat den Token abgelehnt. Stelle das Log-Level der App auf debug, starte sie neu und kopiere den Token aus ihrem Protokoll.",
         "data": {
           "token": "Token"
         }
+      },
+      "reconfigure": {
+        "title": "Verbindung zur MeterProxy-App",
+        "description": "Host, Port oder Token ändern, z. B. nach einer Neuinstallation der App. Deine Zähler bleiben erhalten und werden an die App geschickt.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token"
+        },
+        "data_description": {
+          "host": "Hostname der App, z. B. c5839d9f-solaredge-meterproxy (aus dem App-Protokoll)"
+        }
+      },
+      "hassio_replace": {
+        "title": "MeterProxy-App gefunden",
+        "description": "Die App **{addon}** ({host}) wurde gefunden, SolarEdge MeterProxy ist aber schon mit einer anderen App-Installation eingerichtet (z. B. vor einer Neuinstallation). Die bestehende Einrichtung mit dieser App verbinden? Deine Zähler bleiben erhalten und werden an sie geschickt."
       }
     },
     "error": {
@@ -32,7 +48,9 @@
     },
     "abort": {
       "already_configured": "Diese App ist bereits eingerichtet",
-      "reauth_successful": "Token aktualisiert"
+      "reauth_successful": "Token aktualisiert",
+      "app_replaced": "Mit der neuen App verbunden – die Zähler wurden an sie geschickt",
+      "reconfigure_successful": "Verbindung aktualisiert"
     }
   },
   "options": {
@@ -208,6 +226,7 @@
         "state": {
           "ok": "OK",
           "partial": "Teilweise ohne Daten",
+          "idle": "Ruht (Quelle schläft)",
           "source_unavailable": "Quelle nicht verfügbar",
           "no_poll": "Keine Abfrage durch Wechselrichter"
         }
@@ -241,6 +260,20 @@
       "source_fresh": {
         "name": "Aktuelle Daten"
       }
+    }
+  },
+  "issues": {
+    "app_outdated": {
+      "title": "MeterProxy-App zu alt",
+      "description": "Die SolarEdge-MeterProxy-App hat Version {version}; diese Integration braucht mindestens {min_version}. Aktualisiere die App unter Einstellungen > Apps."
+    },
+    "app_unreachable": {
+      "title": "MeterProxy-App nicht erreichbar",
+      "description": "Home Assistant erreicht die SolarEdge-MeterProxy-App seit {minutes} Minuten nicht ({error}). Der Wechselrichter arbeitet nur, solange die App antwortet – prüfe unter Einstellungen > Apps, ob sie läuft."
+    },
+    "meter_not_polled": {
+      "title": "Zähler {meter} wird nicht abgefragt",
+      "description": "Der SolarEdge-Wechselrichter hat den Zähler **{meter}** (Geräte-ID {address} an {port}) seit {minutes} Minuten nicht abgefragt. Prüfe RS485-Adapter und Verkabelung sowie die Zählereinstellungen am Wechselrichter (Geräte-ID, Protokoll, Baudrate). Die Attribute der *Status*-Entität zeigen, welche Geräte-IDs auf dem Bus abgefragt werden."
     }
   }
 }

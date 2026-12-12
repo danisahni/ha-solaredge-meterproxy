@@ -95,7 +95,10 @@ may be interrupted or may not start at all**. If backup power matters to you:
    Marketplace ([![Open in Marketplace][mp-badge]][mp-link]) → restart Home Assistant.
 3. *Settings → Devices & services*: the MeterProxy appears under
    *Discovered* → *Add*.
-   (Manual setup: host `local-solaredge-meterproxy`, port `8099`, token from the app log.)
+   (Manual setup: host and port from the app log line *Announced to Home Assistant as …*,
+   e.g. `c5839d9f-solaredge-meterproxy` and `8099`; for the token set the app's log level
+   to `debug` and restart it. After reinstalling the app: confirm the discovered app, or
+   use *⋮ → Reconfigure* on the integration – your meters are kept.)
 
 ## Adding a meter
 

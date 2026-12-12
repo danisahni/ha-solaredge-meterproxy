@@ -1,0 +1,22 @@
+name: Release check
+
+# A release tag must match the version in manifest.json: the Marketplace
+# installs the tag, and Home Assistant refuses a version it cannot parse.
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          [ -n "${{ github.event.release.tag_name }}" ] && tag="${{ github.event.release.tag_name }}" && tag="${tag#v}"
+          version=$(jq -r .version custom_components/solaredge_meterproxy/manifest.json)
+          echo "tag=$tag manifest=$version"
+          test "$tag" = "$version"

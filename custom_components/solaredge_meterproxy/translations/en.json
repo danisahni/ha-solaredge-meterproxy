@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Connect to the MeterProxy app",
-        "description": "Normally Home Assistant finds the app by itself (Settings > Devices & services > Discovered). For a manual setup the token is printed in the app log.",
+        "description": "Normally Home Assistant finds the app by itself (Settings > Devices & services > Discovered). For a manual setup: host and port are in the app log line \"Announced to Home Assistant as …\"; for the token set the app's log level to debug and restart it.",
         "data": {
           "host": "Host",
           "port": "Port",
           "token": "Token"
         },
         "data_description": {
-          "host": "Hostname of the app, e.g. local-solaredge-meterproxy"
+          "host": "Hostname of the app, e.g. c5839d9f-solaredge-meterproxy (from the app log)"
         }
       },
       "hassio_confirm": {
@@ -20,10 +20,26 @@
       },
       "reauth_confirm": {
         "title": "New token",
-        "description": "The app rejected the token. Copy the current token from the app log.",
+        "description": "The app rejected the token. Set the app's log level to debug, restart it and copy the token from its log.",
         "data": {
           "token": "Token"
         }
+      },
+      "reconfigure": {
+        "title": "Connection to the MeterProxy app",
+        "description": "Change host, port or token, e.g. after the app was reinstalled. Your meters are kept and sent to the app.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token"
+        },
+        "data_description": {
+          "host": "Hostname of the app, e.g. c5839d9f-solaredge-meterproxy (from the app log)"
+        }
+      },
+      "hassio_replace": {
+        "title": "MeterProxy app found",
+        "description": "The app **{addon}** ({host}) was found, but SolarEdge MeterProxy is already set up with another app installation (e.g. before a reinstall). Connect the existing setup to this app? Your meters are kept and sent to it."
       }
     },
     "error": {
@@ -32,7 +48,9 @@
     },
     "abort": {
       "already_configured": "This app is already set up",
-      "reauth_successful": "Token updated"
+      "reauth_successful": "Token updated",
+      "app_replaced": "Connected to the new app – meters were sent to it",
+      "reconfigure_successful": "Connection updated"
     }
   },
   "options": {
@@ -208,6 +226,7 @@
         "state": {
           "ok": "OK",
           "partial": "Partly without data",
+          "idle": "Idle (source asleep)",
           "source_unavailable": "Source unavailable",
           "no_poll": "Not polled by inverter"
         }
@@ -241,6 +260,20 @@
       "source_fresh": {
         "name": "Current data"
       }
+    }
+  },
+  "issues": {
+    "app_outdated": {
+      "title": "MeterProxy app too old",
+      "description": "The SolarEdge MeterProxy app is version {version}; this integration needs at least {min_version}. Update the app under Settings > Apps."
+    },
+    "app_unreachable": {
+      "title": "MeterProxy app not reachable",
+      "description": "Home Assistant has not reached the SolarEdge MeterProxy app for {minutes} minutes ({error}). The inverter only keeps working while the app answers – check under Settings > Apps that the app is running."
+    },
+    "meter_not_polled": {
+      "title": "Meter {meter} is not polled",
+      "description": "The SolarEdge inverter has not polled the meter **{meter}** (device ID {address} on {port}) for {minutes} minutes. Check the RS485 adapter and wiring, and the meter settings on the inverter (device ID, protocol, baud rate). The *Status* entity's attributes show which device IDs are requested on the bus."
     }
   }
 }

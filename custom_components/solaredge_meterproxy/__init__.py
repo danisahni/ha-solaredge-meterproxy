@@ -14,11 +14,13 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import MeterProxyAuthError, MeterProxyClient, MeterProxyConfigError, MeterProxyError
 from .const import CONF_TOKEN, DOMAIN
 from .coordinator import MeterProxyConfigEntry, MeterProxyCoordinator, MeterProxyData
+from .issues import check_app_version
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
@@ -39,6 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) -
     except MeterProxyError as err:
         raise ConfigEntryNotReady(f"MeterProxy app not reachable: {err}") from err
     entry.runtime_data = MeterProxyData(client=client, coordinator=coordinator, info=info)
+    check_app_version(hass, info.get("version"))
     _async_remove_stale_devices(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -78,4 +81,11 @@ async def _async_reload(hass: HomeAssistant, entry: MeterProxyConfigEntry) -> No
 
 async def async_unload_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) -> bool:
     # the app keeps running with its stored configuration
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        entry.runtime_data.coordinator.issues.clear()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) -> None:
+    ir.async_delete_issue(hass, DOMAIN, "app_outdated")

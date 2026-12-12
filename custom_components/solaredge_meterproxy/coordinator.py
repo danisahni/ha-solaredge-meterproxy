@@ -25,6 +25,7 @@ from .const import (
     SCAN_INTERVAL_S,
     SUBENTRY_METER,
 )
+from .issues import IssueTracker, check_app_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class MeterProxyCoordinator(DataUpdateCoordinator[dict]):
                          update_interval=timedelta(seconds=SCAN_INTERVAL_S))
         self.client = client
         self.revision: str | None = None
+        self.issues = IssueTracker(hass, entry.entry_id)
 
     async def async_push_config(self) -> dict:
         """Send the configuration to the app. Raises MeterProxyError."""
@@ -92,5 +94,9 @@ class MeterProxyCoordinator(DataUpdateCoordinator[dict]):
         except MeterProxyConfigError as err:
             raise UpdateFailed(f"Configuration rejected by the app: {err}") from err
         except MeterProxyError as err:
+            self.issues.app_unreachable(str(err))
             raise UpdateFailed(f"MeterProxy app not reachable: {err}") from err
+        self.issues.app_status(status, {s.subentry_id: s.title for s in self.config_entry.subentries.values()
+                                        if s.subentry_type == SUBENTRY_METER})
+        check_app_version(self.hass, status.get("version"))
         return status
