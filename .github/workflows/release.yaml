@@ -2,6 +2,8 @@ name: Release check
 
 # A release tag must match the version in manifest.json: the Marketplace
 # installs the tag, and Home Assistant refuses a version it cannot parse.
+# Betas (X.Y.ZbN, also aN/rcN) must be GitHub pre-releases: the Marketplace
+# offers those only to installations with beta versions turned on.
 on:
   push:
     tags: ["v*"]
@@ -14,9 +16,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Tag matches manifest.json
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          [ -n "${{ github.event.release.tag_name }}" ] && tag="${{ github.event.release.tag_name }}" && tag="${tag#v}"
+          tag="${RELEASE_TAG:-$GITHUB_REF_NAME}"
+          tag="${tag#v}"
           version=$(jq -r .version custom_components/solaredge_meterproxy/manifest.json)
           echo "tag=$tag manifest=$version"
           test "$tag" = "$version"
+          # PEP 440 subset Home Assistant and the Marketplace order correctly
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$' \
+            || { echo "::error::$version: use X.Y.Z or X.Y.Z(a|b|rc)N"; exit 1; }
+      - name: Beta versions are pre-releases, others are not
+        if: github.event_name == 'release'
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          case "$TAG" in
+            *a[0-9]*|*b[0-9]*|*rc[0-9]*) want=true ;;
+            *) want=false ;;
+          esac
+          echo "tag=$TAG pre-release=$PRERELEASE expected=$want"
+          [ "$PRERELEASE" = "$want" ] || {
+            if [ "$want" = true ]; then
+              echo "::error::$TAG is a beta but was published as full release - all users get it. Edit the release: tick 'Set as a pre-release'."
+            else
+              echo "::error::$TAG is published as pre-release - only beta testers get it. Edit the release: untick 'Set as a pre-release'."
+            fi
+            exit 1
+          }

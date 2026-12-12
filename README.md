@@ -180,9 +180,34 @@ ruff check .
 The integration talks to the app's token-protected HTTP API on port 8099
 (see the app repository).
 
-Release: bump the version in `custom_components/solaredge_meterproxy/manifest.json`,
-add a `CHANGELOG.md` entry, commit, tag `vX.Y.Z` (same version), create a full
-GitHub release (not a pre-release).
+### Releases
+
+The Marketplace installs GitHub releases. A release marked **pre-release** is
+offered only to installations that turned on beta versions for this
+repository; everyone else stays on the last full release. So a risky change
+can run on your own Home Assistant first:
+
+1. **Beta:** set the version in `custom_components/solaredge_meterproxy/manifest.json`
+   to e.g. `0.3.0b1` (PEP 440: `aN`, `bN` or `rcN`; not `-beta`), add a
+   `CHANGELOG.md` entry `## 0.3.0b1`, push to `main`, tag `v0.3.0b1` and create a
+   GitHub release with **Set as a pre-release** ticked.
+2. **Try it:** in Home Assistant, open the repository in the Marketplace, turn on
+   beta versions for it and install the update, restart Home Assistant. Let it
+   run (repairs, entities, the meter's status); fix and repeat with `b2`, ….
+3. **Release:** set the version to `0.3.0`, merge the beta entries in the
+   changelog into `## 0.3.0`, tag `v0.3.0`, create a **full** release (not a
+   pre-release). Installations on the beta are offered `0.3.0` as an update
+   (it sorts after the betas); turn beta versions off again afterwards.
+
+Without a beta, steps 1–2 are skipped. The *Release check* workflow makes sure
+the tag matches `manifest.json`, and that a version with `a`/`b`/`rc` is
+published as pre-release and a plain version as full release. It runs after
+publishing, so a mistake is reported, not prevented: then edit the release
+(tick or untick pre-release) at once.
+
+The app (separate repository) has no beta channel: Supervisor offers whatever
+version is on its `main`. Its README describes how a test build is tried on a
+device before release.
 
 ## Disclaimer
 
