@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:meter-electric",
+        "state": {
+          "ok": "mdi:check-circle-outline",
+          "partial": "mdi:alert-circle-outline",
+          "idle": "mdi:weather-night",
+          "source_unavailable": "mdi:power-plug-off-outline",
+          "no_poll": "mdi:lan-disconnect"
+        }
+      },
+      "last_poll": {
+        "default": "mdi:clock-check-outline"
+      },
+      "polls": {
+        "default": "mdi:counter"
+      },
+      "source_data_age": {
+        "default": "mdi:timer-sand"
+      }
+    }
+  }
+}

@@ -31,6 +31,7 @@ class FakeApp:
         self.token = TOKEN
         self.config = {"settings": {}, "meters": []}
         self.revision = "r0"
+        self.energy = 400.338
         self.pushes = []
         self.reject = None
         self.ports = [{"path": "/dev/serial/by-id/usb-FTDI_RS485-if00", "name": "usb-FTDI_RS485-if00",
@@ -64,7 +65,7 @@ class FakeApp:
                 self._check()
                 meters = {m["id"]: {"name": m["name"], "status": "ok", "port": m["port"], "address": m["address"],
                                     "polls": 42, "last_poll": 1_800_000_000.0, "power_w": 812.5,
-                                    "energy_kwh": 400.338, "phases": {"l1": {"power_w": 812.5}},
+                                    "energy_kwh": app.energy, "phases": {"l1": {"power_w": 812.5}},
                                     "sources": {s["id"]: {"name": s["name"], "fresh": True, "power_w": 812.5}
                                                 for s in m["sources"]}}
                           for m in app.config["meters"]}

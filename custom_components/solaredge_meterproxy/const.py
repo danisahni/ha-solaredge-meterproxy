@@ -41,4 +41,5 @@ MIN_APP_VERSION = "0.1.0"
 # raise a repair issue when the app is unreachable / a meter is not polled for this long
 ISSUE_APP_UNREACHABLE_S = 300
 ISSUE_NO_POLL_S = 600
+ENERGY_DROP_TOLERANCE_KWH = 0.01  # rounding between app versions is no drop
 SCAN_INTERVAL_S = 10

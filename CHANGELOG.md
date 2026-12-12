@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- **Repair issue when a meter's energy counter goes backwards** (e.g. the app
+  lost its data). The SolarEdge inverter reads the counter as the meter's
+  lifetime value, so a drop shows up there as a jump. The last values are
+  stored, so a drop is also found after a Home Assistant restart.
+- Status icons per state (e.g. a moon for `idle`), translated error messages
+- Development: `sh scripts/test-docker.sh` runs the integration tests in Docker
+
 ## 0.2.0
 
 - **Change connection:** *⋮ → Reconfigure* on the integration changes host,

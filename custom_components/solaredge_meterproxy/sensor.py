@@ -70,6 +70,9 @@ SOURCE_SENSORS = (
 )
 
 
+PARALLEL_UPDATES = 0  # read-only; all updates come from the coordinator
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coordinator = entry.runtime_data.coordinator

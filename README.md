@@ -177,6 +177,10 @@ pytest                      # Home Assistant test harness
 ruff check .
 ```
 
+The pinned `homeassistant` package does not install on Windows; there,
+`sh scripts/test-docker.sh` (Git Bash, Docker) runs ruff and the tests in a
+Linux container.
+
 The integration talks to the app's token-protected HTTP API on port 8099
 (see the app repository).
 

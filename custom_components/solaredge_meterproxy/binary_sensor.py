@@ -12,6 +12,8 @@ from .const import CONF_POLL_TIMEOUT, DEFAULT_SETTINGS, SUBENTRY_METER
 from .coordinator import MeterProxyConfigEntry
 from .entity import MeterEntity, SourceEntity
 
+PARALLEL_UPDATES = 0  # read-only; all updates come from the coordinator
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:

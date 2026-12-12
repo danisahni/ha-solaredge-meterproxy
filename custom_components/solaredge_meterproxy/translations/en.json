@@ -274,6 +274,21 @@
     "meter_not_polled": {
       "title": "Meter {meter} is not polled",
       "description": "The SolarEdge inverter has not polled the meter **{meter}** (device ID {address} on {port}) for {minutes} minutes. Check the RS485 adapter and wiring, and the meter settings on the inverter (device ID, protocol, baud rate). The *Status* entity's attributes show which device IDs are requested on the bus."
+    },
+    "energy_decreased": {
+      "title": "Energy counter of {meter} went backwards",
+      "description": "The energy counter of the meter **{meter}** dropped from {before} kWh to {now} kWh. The SolarEdge inverter reads this counter as the meter's lifetime value, so its production figures for this meter can show a jump or a gap.\n\nThis usually means the app lost its data: it was reinstalled without moving the data, or restored from an older backup. If there is a newer backup of the app, restore it. Otherwise ignore this message – the counter keeps rising from the new value."
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The MeterProxy app rejected the token."
+    },
+    "config_rejected": {
+      "message": "The MeterProxy app rejected the meter configuration: {error}"
+    },
+    "app_unreachable": {
+      "message": "MeterProxy app not reachable: {error}"
     }
   }
 }

@@ -1,4 +1,4 @@
-"""Repair issues: app too old, app unreachable, meter not polled by the inverter."""
+"""Repair issues: app too old, app unreachable, meter not polled, energy counter dropped."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ import time
 from awesomeversion import AwesomeVersion, AwesomeVersionException
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, ISSUE_APP_UNREACHABLE_S, ISSUE_NO_POLL_S, MIN_APP_VERSION
+from .const import DOMAIN, ENERGY_DROP_TOLERANCE_KWH, ISSUE_APP_UNREACHABLE_S, ISSUE_NO_POLL_S, MIN_APP_VERSION
 
 
 def check_app_version(hass: HomeAssistant, version: str | None) -> None:
@@ -71,3 +72,51 @@ class IssueTracker:
         for issue_id in list(self._open):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._open.clear()
+
+
+class EnergyGuard:
+    """Repair issue when a meter's energy counter goes backwards.
+
+    The inverter treats the counter as the meter's lifetime value; a drop
+    (e.g. the app lost its data) shows up there as a jump. The app prevents
+    drops while it runs; this catches what happens outside it. The last seen
+    values are stored, so it also works across Home Assistant restarts.
+    """
+
+    SAVE_DELAY_S = 60
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self.hass = hass
+        self._store: Store[dict[str, float]] = Store(hass, 1, f"{DOMAIN}.{entry_id}.energy")
+        self.last: dict[str, float] = {}
+
+    async def async_load(self) -> None:
+        self.last = await self._store.async_load() or {}
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()
+
+    def check(self, status: dict, names: dict[str, str]) -> None:
+        meters = status.get("meters") or {}
+        changed = False
+        for meter_id in [m for m in self.last if m not in names]:
+            del self.last[meter_id]
+            changed = True
+        for meter_id, name in names.items():
+            energy = (meters.get(meter_id) or {}).get("energy_kwh")
+            if not isinstance(energy, int | float):
+                continue
+            before = self.last.get(meter_id)
+            dropped = before is not None and energy < before - ENERGY_DROP_TOLERANCE_KWH
+            if dropped:
+                ir.async_create_issue(self.hass, DOMAIN, f"energy_decreased_{meter_id}", is_fixable=False,
+                                      is_persistent=True, severity=ir.IssueSeverity.ERROR,
+                                      translation_key="energy_decreased",
+                                      translation_placeholders={"meter": name, "before": f"{before:.3f}",
+                                                                "now": f"{energy:.3f}"})
+            # keep the highest value: small dips within the tolerance must not add up unseen
+            if before is None or energy > before or dropped:
+                self.last[meter_id] = float(energy)
+                changed = True
+        if changed:
+            self._store.async_delay_save(lambda: self.last, self.SAVE_DELAY_S)

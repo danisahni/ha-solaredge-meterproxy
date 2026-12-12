@@ -389,3 +389,33 @@ async def test_diagnostics_redact_token(hass: HomeAssistant, fake_app):
     assert TOKEN not in str(diag)
     assert diag["app_config"]["meters"][0]["name"] == "Balkon"
     assert diag["app_status"]["version"] == "0.1.0"
+
+
+# ----------------------------------------------------------------- energy counter guard
+async def test_energy_drop_creates_issue(hass: HomeAssistant, fake_app):
+    entry = await setup(hass, entry_with_meter())
+    sub_id = next(iter(entry.subentries))
+    coordinator = entry.runtime_data.coordinator
+    reg = ir.async_get(hass)
+    fake_app.energy = 400.339  # rising, and rounding noise: fine
+    await coordinator.async_refresh()
+    fake_app.energy = 400.335
+    await coordinator.async_refresh()
+    assert reg.async_get_issue(DOMAIN, f"energy_decreased_{sub_id}") is None
+    fake_app.energy = 12.5  # app lost its data
+    await coordinator.async_refresh()
+    issue = reg.async_get_issue(DOMAIN, f"energy_decreased_{sub_id}")
+    assert issue is not None and issue.is_persistent
+    assert issue.translation_placeholders == {"meter": "Balkon", "before": "400.339", "now": "12.500"}
+    assert coordinator.energy_guard.last[sub_id] == 12.5  # reported once, then counts from the new value
+
+
+async def test_energy_drop_detected_across_restarts(hass: HomeAssistant, fake_app, hass_storage):
+    entry = entry_with_meter()
+    sub_id = next(iter(entry.subentries))
+    hass_storage[f"{DOMAIN}.{entry.entry_id}.energy"] = {"version": 1, "minor_version": 1,
+                                                          "key": f"{DOMAIN}.{entry.entry_id}.energy",
+                                                          "data": {sub_id: 500.0}}
+    await setup(hass, entry)  # the app reports 400.338
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"energy_decreased_{sub_id}")
+    assert issue is not None and issue.translation_placeholders["before"] == "500.000"

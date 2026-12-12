@@ -274,6 +274,21 @@
     "meter_not_polled": {
       "title": "Zähler {meter} wird nicht abgefragt",
       "description": "Der SolarEdge-Wechselrichter hat den Zähler **{meter}** (Geräte-ID {address} an {port}) seit {minutes} Minuten nicht abgefragt. Prüfe RS485-Adapter und Verkabelung sowie die Zählereinstellungen am Wechselrichter (Geräte-ID, Protokoll, Baudrate). Die Attribute der *Status*-Entität zeigen, welche Geräte-IDs auf dem Bus abgefragt werden."
+    },
+    "energy_decreased": {
+      "title": "Zählerstand von {meter} ist gesunken",
+      "description": "Der Zählerstand des Zählers **{meter}** ist von {before} kWh auf {now} kWh gesunken. Der SolarEdge-Wechselrichter liest ihn als Gesamtzählerstand; seine Erzeugungswerte für diesen Zähler können deshalb einen Sprung oder eine Lücke zeigen.\n\nMeist hat die App ihre Daten verloren: Sie wurde ohne Datenübernahme neu installiert oder aus einer älteren Sicherung wiederhergestellt. Gibt es eine neuere Sicherung der App, stelle sie wieder her. Sonst ignoriere diese Meldung – der Zähler läuft vom neuen Stand aus weiter."
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Die MeterProxy-App hat den Token abgelehnt."
+    },
+    "config_rejected": {
+      "message": "Die MeterProxy-App hat die Zählerkonfiguration abgelehnt: {error}"
+    },
+    "app_unreachable": {
+      "message": "MeterProxy-App nicht erreichbar: {error}"
     }
   }
 }

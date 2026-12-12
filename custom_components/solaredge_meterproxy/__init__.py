@@ -20,7 +20,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import MeterProxyAuthError, MeterProxyClient, MeterProxyConfigError, MeterProxyError
 from .const import CONF_TOKEN, DOMAIN
 from .coordinator import MeterProxyConfigEntry, MeterProxyCoordinator, MeterProxyData
-from .issues import check_app_version
+from .issues import EnergyGuard, check_app_version
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
@@ -29,17 +29,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) -
     client = MeterProxyClient(async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_PORT],
                               entry.data[CONF_TOKEN])
     coordinator = MeterProxyCoordinator(hass, entry, client)
+    await coordinator.energy_guard.async_load()
     try:
         info = await client.info()
         result = await coordinator.async_push_config()
         if result.get("restart"):
             await _async_wait_for_app(client)
     except MeterProxyAuthError as err:
-        raise ConfigEntryAuthFailed("The MeterProxy app rejected the token") from err
+        raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
     except MeterProxyConfigError as err:
-        raise ConfigEntryError(f"The MeterProxy app rejected the configuration: {err}") from err
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="config_rejected",
+                               translation_placeholders={"error": str(err)}) from err
     except MeterProxyError as err:
-        raise ConfigEntryNotReady(f"MeterProxy app not reachable: {err}") from err
+        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="app_unreachable",
+                                  translation_placeholders={"error": str(err)}) from err
     entry.runtime_data = MeterProxyData(client=client, coordinator=coordinator, info=info)
     check_app_version(hass, info.get("version"))
     _async_remove_stale_devices(hass, entry)
@@ -89,3 +92,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) 
 
 async def async_remove_entry(hass: HomeAssistant, entry: MeterProxyConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, "app_outdated")
+    for sub_id in entry.subentries:
+        ir.async_delete_issue(hass, DOMAIN, f"energy_decreased_{sub_id}")
+    await EnergyGuard(hass, entry.entry_id).async_remove()

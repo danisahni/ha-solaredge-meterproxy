@@ -25,7 +25,7 @@ from .const import (
     SCAN_INTERVAL_S,
     SUBENTRY_METER,
 )
-from .issues import IssueTracker, check_app_version
+from .issues import EnergyGuard, IssueTracker, check_app_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,6 +74,7 @@ class MeterProxyCoordinator(DataUpdateCoordinator[dict]):
         self.client = client
         self.revision: str | None = None
         self.issues = IssueTracker(hass, entry.entry_id)
+        self.energy_guard = EnergyGuard(hass, entry.entry_id)
 
     async def async_push_config(self) -> dict:
         """Send the configuration to the app. Raises MeterProxyError."""
@@ -92,11 +93,15 @@ class MeterProxyCoordinator(DataUpdateCoordinator[dict]):
                 await self.async_push_config()
                 status = await self.client.status()
         except MeterProxyConfigError as err:
-            raise UpdateFailed(f"Configuration rejected by the app: {err}") from err
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="config_rejected",
+                               translation_placeholders={"error": str(err)}) from err
         except MeterProxyError as err:
             self.issues.app_unreachable(str(err))
-            raise UpdateFailed(f"MeterProxy app not reachable: {err}") from err
-        self.issues.app_status(status, {s.subentry_id: s.title for s in self.config_entry.subentries.values()
-                                        if s.subentry_type == SUBENTRY_METER})
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="app_unreachable",
+                               translation_placeholders={"error": str(err)}) from err
+        names = {s.subentry_id: s.title for s in self.config_entry.subentries.values()
+                 if s.subentry_type == SUBENTRY_METER}
+        self.issues.app_status(status, names)
+        self.energy_guard.check(status, names)
         check_app_version(self.hass, status.get("version"))
         return status
